@@ -8,6 +8,8 @@ const SIDES: Team[] = ["Blue", "Red"];
 const ROLES = ["Top", "Jungle", "Mid", "ADC", "Support"];
 const KEY = "fearless-forecast-v2";
 
+type Game = { picks: Record<Id, string[]>; winner: Id | "" };
+
 const toPools = (id: Id, rows: string[]) =>
   Object.fromEntries(ROLES.map((role, i) => [`${id}-${role}`, rows[i].split(",")]));
 
@@ -35,6 +37,8 @@ export default function Home() {
   const [pools, setPools] = useState<Record<string, string[]>>({});
   const [names, setNames] = useState({ A: "Team A", B: "Team B" });
   const [swapped, setSwapped] = useState(false);
+  const [history, setHistory] = useState<Game[]>([]);
+  const [winner, setWinner] = useState<Id | "">("");
   const [editing, setEditing] = useState("");
   const [hovered, setHovered] = useState("");
   const [search, setSearch] = useState("");
@@ -50,6 +54,8 @@ export default function Home() {
         setPools(saved.pools);
         setNames(saved.names);
         setSwapped(saved.swapped);
+        setHistory(saved.history || []);
+        setWinner(saved.winner || "");
       }
     } catch {}
     setLoaded(true);
@@ -58,9 +64,9 @@ export default function Home() {
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ choices, locked, game, pools, names, swapped }));
+      localStorage.setItem(KEY, JSON.stringify({ choices, locked, game, pools, names, swapped, history, winner }));
     } catch {}
-  }, [loaded, choices, locked, game, pools, names, swapped]);
+  }, [loaded, choices, locked, game, pools, names, swapped, history, winner]);
 
   const step = STEPS[choices.length];
   const gone = [...locked, ...choices.filter((_, i) => STEPS[i].type === "pick")];
@@ -124,6 +130,16 @@ export default function Home() {
       .slice(0, 3);
   }
 
+  const current = (): Game => ({
+    picks: { A: list(sideOf("A"), "pick"), B: list(sideOf("B"), "pick") },
+    winner,
+  });
+  const played = step ? history : [...history, current()];
+  const wins = (id: Id) => played.filter((g) => g.winner === id).length;
+  const seriesOver = wins("A") >= 3 || wins("B") >= 3;
+  const usedIn = (name: string) =>
+    history.findIndex((g) => [...g.picks.A, ...g.picks.B].includes(name)) + 1;
+
   function clickChampion(name: string) {
     if (!editing) {
       setChoices([...choices, name]);
@@ -137,6 +153,8 @@ export default function Home() {
   }
 
   function nextGame() {
+    setHistory([...history, current()]);
+    setWinner("");
     setLocked(gone);
     setChoices([]);
     setGame(game + 1);
@@ -145,6 +163,8 @@ export default function Home() {
   function reset() {
     setChoices([]);
     setLocked([]);
+    setHistory([]);
+    setWinner("");
     setGame(1);
     setSwapped(false);
     setEditing("");
@@ -187,6 +207,21 @@ export default function Home() {
           ⇄ Swap sides
         </button>
       </div>
+
+      <h2 style={{ textAlign: "center", marginBottom: 12 }}>
+        {names.A} {wins("A")} : {wins("B")} {names.B}
+      </h2>
+
+      {!step && (
+        <div className="controls" style={{ justifyContent: "center" }}>
+          <span>Who won Game {game}?</span>
+          {(["A", "B"] as Id[]).map((id) => (
+            <button key={id} onClick={() => setWinner(id)}>
+              {winner === id ? "🏆 " : ""}{names[id]}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="teams">
         {SIDES.map((side) => {
@@ -271,15 +306,28 @@ export default function Home() {
           onChange={(e) => setSearch(e.target.value)}
         />
         {editing && <button onClick={() => setEditing("")}>✓ Done</button>}
-        <button onClick={() => setChoices(choices.slice(0, -1))} disabled={!choices.length}>
+        <button onClick={() => { setChoices(choices.slice(0, -1)); setWinner(""); }} disabled={!choices.length}>
           Undo
         </button>
-        <button onClick={nextGame} disabled={!!step || game === 5}>
+        <button onClick={nextGame} disabled={!!step || game === 5 || seriesOver}>
           Next game →
         </button>
         <button onClick={reset}>Reset series</button>
       </div>
       <p className="hint">{hint}</p>
+
+      {locked.length > 0 && (
+        <section style={{ marginBottom: 16 }}>
+          <h3>🔒 Locked for this series ({locked.length})</h3>
+          <div className="controls">
+            {locked.map((name) => (
+              <span key={name} className="slot filled" style={{ padding: "4px 10px" }}>
+                {name}{usedIn(name) ? ` · G${usedIn(name)}` : ""}
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid">
         {CHAMPIONS.filter((c) => c.toLowerCase().includes(search.toLowerCase())).map((name) => {
@@ -300,6 +348,18 @@ export default function Home() {
           );
         })}
       </div>
+      {played.length > 0 && (
+        <section style={{ marginTop: 24 }}>
+          <h2>Match history</h2>
+          {played.map((g, i) => (
+            <div key={i} className="team" style={{ marginTop: 8 }}>
+              <b>Game {i + 1}{g.winner ? ` · ${names[g.winner]} won` : ""}</b>
+              <p>{names.A}: {g.picks.A.join(", ")}</p>
+              <p>{names.B}: {g.picks.B.join(", ")}</p>
+            </div>
+          ))}
+        </section>
+      )}
     </main>
   );
 }
