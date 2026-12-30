@@ -17,3 +17,9 @@ npm run dev
 Built with Next.js, React and TypeScript in WebStorm.
 
 Fearless Forecast is a fan project. It is not endorsed by Riot Games.
+
+## How to use
+1. Click **Load demo**.
+2. Draft the bans and picks.
+3. Choose the winner, then click **Next game**.
+4. Check the danger map and match history.
