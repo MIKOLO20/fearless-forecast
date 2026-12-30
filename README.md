@@ -14,7 +14,7 @@ npm install
 npm run dev
 ```
 
-Built with Next.js, React and TypeScript in WebStorm.
+Built with Next.js, React and TypeScript. WebStorm was used for documentation.
 
 Fearless Forecast is a fan project. It is not endorsed by Riot Games.
 
